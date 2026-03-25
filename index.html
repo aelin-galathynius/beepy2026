@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CASE FILE: The Missing Piece</title>
+    <style>
+        /* === THEME VARIABLES === */
+        :root {
+            /* Dark / Detective Theme */
+            --bg-color: #0a0a0a;
+            --text-color: #00ff00; /* Terminal Green */
+            --game-text: #e0e0e0;
+            --accent-color: #8b0000; /* Blood red */
+            --card-bg: #1a1a1a;
+            --border-color: #333;
+            --font-terminal: 'Courier New', Courier, monospace;
+            --font-romantic: 'Georgia', serif;
+        }
+
+        /* Warm / Romantic Theme (Triggered at Reveal) */
+        .romantic-theme {
+            --bg-color: #fffaf0; 
+            --game-text: #4a4a4a;
+            --accent-color: #d4af37; /* Gold */
+            --card-bg: #ffffff;
+            --border-color: #f0e6d2;
+            --font-terminal: 'Georgia', serif;
+        }
+
+        /* === GLOBAL STYLES === */
+        body {
+            background-color: var(--bg-color);
+            color: var(--game-text);
+            font-family: var(--font-terminal);
+            transition: background-color 2s ease, color 2s ease;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3 { text-align: center; margin-top: 0; }
+        .hidden { display: none !important; }
+        
+        /* === ANIMATIONS === */
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes flash {
+            0% { background-color: var(--bg-color); filter: invert(0); }
+            50% { background-color: #ffffff; filter: invert(1) brightness(2); }
+            100% { background-color: #fffaf0; filter: invert(0); }
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 10px var(--accent-color); }
+            50% { transform: scale(1.05); box-shadow: 0 0 20px var(--accent-color); }
+            100% { transform: scale(1); box-shadow: 0 0 10px var(--accent-color); }
+        }
+
+        .fade-in { animation: fadeIn 1.5s ease forwards; }
+        .flash-bang { animation: flash 2s ease-out forwards; }
+
+        /* === SCREEN 1: TERMINAL INTRO === */
+        #intro-screen {
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            height: 80vh; width: 100%; max-width: 600px; color: var(--text-color);
+        }
+        #terminal-text { font-size: 1.2rem; line-height: 1.8; margin-bottom: 40px; min-height: 100px; }
+        .cursor { display: inline-block; width: 10px; height: 1.2rem; background-color: var(--text-color); animation: blink 1s step-end infinite; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+        .quest-btn {
+            background-color: transparent; color: var(--accent-color); border: 2px solid var(--accent-color);
+            padding: 15px 30px; font-size: 1.2rem; font-family: inherit; cursor: pointer;
+            text-transform: uppercase; letter-spacing: 2px; opacity: 0; transition: all 0.3s ease;
+        }
+        .quest-btn:hover { background-color: var(--accent-color); color: white; animation: pulse 1.5s infinite; }
+
+        /* === SCREEN 2: GAME DASHBOARD === */
+        #game-screen { max-width: 900px; width: 100%; opacity: 0; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-bottom: 40px; margin-top: 30px; }
+        
+        .suspect-card {
+            background-color: var(--card-bg); border: 1px solid var(--border-color);
+            padding: 20px; cursor: pointer; text-align: center;
+            transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+            position: relative; overflow: hidden;
+        }
+        .suspect-card::before {
+            content: ''; position: absolute; top: 0; left: -100%; width: 50%; height: 100%;
+            background: linear-gradient(to right, transparent, rgba(255,255,255,0.05), transparent);
+            transform: skewX(-25deg); transition: 0.5s;
+        }
+        .suspect-card:hover::before { left: 125%; }
+        .suspect-card:hover { transform: translateY(-8px); box-shadow: 0 10px 25px rgba(0,0,0,0.8); border-color: var(--accent-color); }
+
+        /* === MODAL / CASE FILE VIEW === */
+        #evidence-modal {
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.9);
+            background-color: var(--card-bg); border: 1px solid var(--accent-color);
+            padding: 40px; width: 90%; max-width: 600px; box-shadow: 0 0 50px rgba(0,0,0,0.9);
+            z-index: 100; opacity: 0; transition: all 0.3s ease; max-height: 90vh; overflow-y: auto;
+        }
+        #evidence-modal.show { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        #modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); z-index: 99; backdrop-filter: blur(3px);
+        }
+        .close-btn { background: transparent; color: var(--game-text); border: 1px solid var(--border-color); padding: 5px 10px; cursor: pointer; float: right; transition: 0.2s; }
+        .close-btn:hover { background: var(--accent-color); color: white; border-color: var(--accent-color); }
+
+        /* === FINAL INPUT SECTION === */
+        #final-puzzle { background-color: var(--card-bg); border: 1px dashed var(--border-color); padding: 30px; text-align: center; margin-top: 20px; }
+        input[type="text"] {
+            background: transparent; border: none; border-bottom: 2px solid var(--accent-color);
+            color: var(--game-text); font-family: inherit; font-size: 1.5rem;
+            padding: 10px; text-align: center; width: 70%; outline: none; margin-top: 20px;
+            transition: border-color 0.3s;
+        }
+        input[type="text"]:focus { border-bottom-color: white; }
+        button.submit-btn { background-color: var(--card-bg); color: var(--game-text); border: 1px solid var(--accent-color); padding: 12px 25px; margin-top: 20px; cursor: pointer; font-family: inherit; transition: 0.3s; }
+        button.submit-btn:hover { background-color: var(--accent-color); color: white; }
+        #error-msg { color: var(--accent-color); margin-top: 15px; min-height: 20px; font-weight: bold; }
+
+        /* === MINI-GAME STYLES === */
+        .safe-box { background: #111; border: 2px solid #555; border-radius: 8px; padding: 20px; margin-top: 20px; text-align: center; }
+        .safe-btn { background: #444; color: white; border: none; padding: 10px 20px; margin-top: 15px; cursor: pointer; font-weight: bold; }
+        .safe-btn:hover { background: var(--accent-color); }
+        
+        /* Suspect 1, 2, 7: Number Inputs */
+        .timeline-row { font-family: monospace; font-size: 1.1rem; margin: 12px 0; color: #aaa; text-align: left; padding-left: 10px;}
+        .timeline-input { width: 45px; background: #222; color: #0f0; border: 1px solid #555; font-size: 1.1rem; text-align: center; font-family: monospace; outline: none; margin: 0 5px; transition: 0.3s; }
+        .timeline-input:focus { border-color: #00ff00; box-shadow: 0 0 8px #00ff00; }
+        
+        /* Suspect 3: Cipher Input */
+        .cipher-input { width: 45px; height: 45px; font-size: 1.5rem; text-align: center; text-transform: uppercase; background: #222; color: #0f0; border: 1px solid #555; margin: 0 5px; font-family: monospace; outline: none; transition: 0.3s; }
+        .cipher-input:focus { border-color: #00ff00; box-shadow: 0 0 8px #00ff00; }
+        
+        /* Suspect 4: Receipt */
+        .receipt-box { font-family: monospace; background: #fafafa; color: #111; padding: 20px; width: 80%; max-width: 250px; margin: 15px auto; border-top: 2px dashed #999; border-bottom: 2px dashed #999; text-align: left; box-shadow: 0 0 10px rgba(0,0,0,0.5); }
+        
+        /* Suspect 5: Shadow Grids */
+        .shadow-grid-container { display: flex; gap: 30px; justify-content: center; margin-top: 20px; margin-bottom: 20px; }
+        .shadow-grid { display: grid; gap: 6px; padding: 10px; background: #222; border-radius: 8px; border: 2px solid #444; }
+        .grid-3x3 { grid-template-columns: repeat(3, 1fr); }
+        .grid-4x4 { grid-template-columns: repeat(4, 1fr); }
+        .shadow-tile { width: 45px; height: 45px; background-color: #f0e6d2; cursor: pointer; transition: background-color 0.3s, transform 0.1s; border-radius: 4px; border: 1px solid #999; }
+        .shadow-tile.dark { background-color: #0a0a0a; border-color: #0f0; box-shadow: inset 0 0 10px #000; }
+        .shadow-tile:active { transform: scale(0.90); }
+        .riddle-text { font-size: 1rem; font-style: italic; color: #ccc; margin-top: 15px; margin-bottom: 5px; }
+
+        /* Suspect 7: Matrices */
+        .matrix-box { display: flex; flex-direction: column; align-items: center; border-left: 2px solid #555; border-right: 2px solid #555; padding: 0 10px; border-radius: 8px; }
+
+        /* Suspect 8: Signal Scanner */
+        .scanner-container { background: #111; border: 2px solid #444; border-radius: 8px; padding: 20px; margin-top: 15px; }
+        .scanner-clues { text-align: left; color: #aaa; font-size: 0.95rem; line-height: 1.6; margin-bottom: 20px; padding-left: 20px; }
+        .slider-row { display: flex; justify-content: space-between; gap: 10px; margin-top: 20px; }
+        .slider-col { display: flex; flex-direction: column; align-items: center; width: 18%; }
+        .scan-out { width: 100%; height: 40px; background: #222; border: 1px solid #555; color: #aaa; font-size: 1.5rem; font-weight: bold; display: flex; justify-content: center; align-items: center; margin-bottom: 10px; border-radius: 4px; transition: 0.3s; }
+        .scan-out.locked { background: #00ff00; color: #000; border-color: #00ff00; box-shadow: 0 0 10px #00ff00; }
+        .scan-val { font-family: monospace; color: #0f0; margin-top: 10px; font-size: 1.2rem; }
+        input[type=range] { -webkit-appearance: none; width: 100px; transform: rotate(-90deg); margin: 50px 0; background: transparent; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 20px; width: 30px; border-radius: 3px; background: #ccc; cursor: pointer; border: 2px solid #555; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 6px; cursor: pointer; background: #444; border-radius: 3px; }
+
+        /* === REVEAL SCREEN === */
+        #reveal-screen { text-align: center; margin-top: 50px; font-family: var(--font-romantic); line-height: 1.8; font-size: 1.2rem; }
+        .case-notes-box { margin-top: 30px; padding: 20px; border-top: 1px dashed var(--accent-color); text-align: left; font-size: 1rem; line-height: 1.6; max-width: 550px; margin-left: auto; margin-right: auto; }
+    </style>
+</head>
+<body>
+
+    <div id="intro-screen">
+        <div id="terminal-text"></div>
+        <button id="quest-btn" class="quest-btn hidden" onclick="startQuest()">[ ACCEPT QUEST: FIND HER ]</button>
+    </div>
+
+    <div id="game-screen" class="hidden">
+        <h1 style="letter-spacing: 3px;">🕯️ THE MISSING PIECE</h1>
+        <p style="text-align: center; color: #888;">Review the files. Find the thread.</p>
+
+        <div class="grid" id="suspect-grid"></div>
+
+        <div id="final-puzzle">
+            <h3 style="color: var(--accent-color);">FINAL DEDUCTION</h3>
+            <p>Which suspect is capable of stealing her away completely?</p>
+            <input type="text" id="suspect-input" placeholder="Enter name..." autocomplete="off">
+            <br>
+            <button class="submit-btn" onclick="checkAnswer()">Submit Conclusion</button>
+            <p id="error-msg"></p>
+        </div>
+    </div>
+
+    <div id="reveal-screen" class="hidden">
+        <h2 style="color: var(--accent-color); letter-spacing: 2px;">SUSPECT 10: STANLEY</h2>
+        <p><em>Verdict: You are the missing piece.</em></p>
+        <br>
+        <p>Identity Confirmed.<br>You found me.</p>
+        <p>None of those things could keep me away from you.<br>
+        Not my fears, not my past, not the distance.</p>
+        <p>You are the one who grounds me.<br>
+        You are the only suspect capable of holding my entirety.</p>
+        <p>You will always be the only one capable of stealing me away completely.</p>
+        <p>Case Closed.</p>
+        <h3 style="margin-top: 40px; font-size: 1.8rem; color: var(--accent-color);">Happy 10th Monthsary, love! 💖</h3>
+
+        <button class="submit-btn" style="margin-top: 50px; font-size: 0.9rem; padding: 8px 15px;" onclick="toggleExplanation()">[ View the Case Notes ]</button>
+        
+        <div id="case-notes" class="hidden case-notes-box">
+            <p style="text-align: center; font-style: italic; color: #888;">The Masterpiece Behind the Mystery</p>
+            <p>Every suspect left you a single hidden word based on logic, math, and CS (A=1, B=2, C=3...). Did you catch them all?</p>
+            <ul style="list-style-type: none; padding: 0;">
+                <li><strong>01:</strong> f(1)=25, f(2)=15, f(3)=21 ➔ <strong>Y-O-U</strong></li>
+                <li><strong>02:</strong> Restoring the timeline sequences ➔ <strong>M-I-S-S-E-D</strong></li>
+                <li><strong>03:</strong> Shift back 7 letters from VUL ➔ <strong>O-N-E</strong></li>
+                <li><strong>04:</strong> The cents on the receipt ➔ <strong>S-U-S-P-E-C-T</strong></li>
+                <li><strong>05:</strong> Shading exactly 7 and 15 tiles ➔ <strong>G-O</strong></li>
+                <li><strong>06:</strong> Decoding T9 phone dial tones ➔ <strong>B-A-C-K</strong></li>
+                <li><strong>07:</strong> Determinants of the 3 matrices ➔ <strong>A-N-D</strong></li>
+                <li><strong>08:</strong> Tuning the radio frequencies to CS trivia ➔ <strong>C-O-U-N-T</strong></li>
+                <li><strong>09:</strong> First letters of the final instructions ➔ <strong>A-G-A-I-N</strong></li>
+            </ul>
+            <p style="text-align: center; margin-top: 20px; font-weight: bold; color: var(--accent-color);">YOU MISSED ONE SUSPECT. GO BACK AND COUNT AGAIN.</p>
+        </div>
+    </div>
+
+    <div id="modal-overlay" onclick="closeModal()"></div>
+    <div id="evidence-modal">
+        <button class="close-btn" onclick="closeModal()">✕</button>
+        <h2 id="modal-title" style="color: var(--accent-color); text-transform: uppercase;"></h2>
+        <p style="border-bottom: 1px solid var(--border-color); padding-bottom: 15px; color: #888;">
+            <em>Motive: <span id="modal-desc"></span></em>
+        </p>
+        <div id="modal-evidence" style="margin-top: 20px; line-height: 1.6; font-size: 1.1rem;"></div>
+    </div>
+
+    <script>
+        // === INTRO TYPING EFFECT ===
+        const introLines = [
+            "Initializing secure connection...",
+            "System breached.",
+            "Subject: Your Girlfriend has been reported missing.",
+            "Last seen: Smiling at you.",
+            "Do you wish to open the investigation?"
+        ];
+        
+        const terminalText = document.getElementById("terminal-text");
+        const questBtn = document.getElementById("quest-btn");
+        let lineIndex = 0; let charIndex = 0;
+
+        function typeIntro() {
+            if (lineIndex < introLines.length) {
+                if (charIndex === 0) terminalText.innerHTML += `<div><span id="line-${lineIndex}"></span><span class="cursor"></span></div>`;
+                
+                const currentLineElement = document.getElementById(`line-${lineIndex}`);
+                const cursors = document.querySelectorAll('.cursor');
+                cursors.forEach((c, i) => { if (i < cursors.length - 1) c.remove(); });
+
+                if (charIndex < introLines[lineIndex].length) {
+                    currentLineElement.innerHTML += introLines[lineIndex].charAt(charIndex);
+                    charIndex++;
+                    setTimeout(typeIntro, 40);
+                } else {
+                    lineIndex++; charIndex = 0;
+                    setTimeout(typeIntro, 800);
+                }
+            } else {
+                setTimeout(() => {
+                    questBtn.classList.remove("hidden");
+                    questBtn.classList.add("fade-in");
+                }, 500);
+            }
+        }
+
+        window.onload = () => setTimeout(typeIntro, 1000);
+
+        function startQuest() {
+            document.getElementById("intro-screen").classList.add("hidden");
+            const gameScreen = document.getElementById("game-screen");
+            gameScreen.classList.remove("hidden");
+            gameScreen.classList.add("fade-in");
+        }
+
+        // === SUSPECT DATA ===
+        const suspects = [
+            { id: 1, name: "The Confidante", desc: "Her best friend. She knows all her secrets.", evidence: "<p>We mapped the formula of their friendship. Evaluate <em>f(x)</em> to unlock the system.</p><div class='safe-box'><p style='font-family: monospace; font-size: 1.5rem; color: #0f0; margin: 10px 0;'>f(x) = 8x&sup2; - 34x + 51</p><div style='display:flex; justify-content:center; gap: 15px; margin-top: 20px; flex-wrap: wrap;'><div style='font-family: monospace; font-size: 1.1rem;'>f(1) = <input type='number' id='f1' class='timeline-input'></div><div style='font-family: monospace; font-size: 1.1rem;'>f(2) = <input type='number' id='f2' class='timeline-input'></div><div style='font-family: monospace; font-size: 1.1rem;'>f(3) = <input type='number' id='f3' class='timeline-input'></div></div><button class='safe-btn' onclick='checkFunction()'>EVALUATE SEQUENCE</button><p id='s1-msg' style='color:red; font-weight:bold; height: 20px; margin-top: 15px;'></p></div>" },
+            
+            { id: 2, name: "The Time Thief", desc: "Her work and passions. The things that keep her up late.", evidence: "<p>Her stolen hours corrupted the chronological data logs. Find the missing anomalies to restore the timeline.</p><div class='safe-box' style='text-align: left;'><div class='timeline-row'>Log 1: 2, 3, 5, 8, <input type='number' id='tl1' class='timeline-input'>, 21</div><div class='timeline-row'>Log 2: 1, 4, <input type='number' id='tl2' class='timeline-input'>, 16, 25, 36</div><div class='timeline-row'>Log 3: 7, 11, 13, 17, <input type='number' id='tl3' class='timeline-input'>, 23</div><div class='timeline-row'>Log 4: 7, 10, 14, <input type='number' id='tl4' class='timeline-input'>, 25, 32</div><div class='timeline-row'>Log 5: 3125, 625, 125, 25, <input type='number' id='tl5' class='timeline-input'>, 1</div><div class='timeline-row'>Log 6: 1, 2, <input type='number' id='tl6' class='timeline-input'>, 8, 16, 32</div><div style='text-align:center;'><button class='safe-btn' onclick='checkTimeline()'>RESTORE TIMELINE</button><p id='s2-msg' style='color:red; font-weight:bold; height: 20px; margin-top: 10px;'></p></div></div>" },
+            
+            { id: 3, name: "The Keeper", desc: "Her private journal. It kidnapped her unspoken thoughts.", evidence: "<p>I buried my thoughts beneath 7 layers of encryption. To find the truth, shift the cipher blocks back 7 steps in the alphabet.</p><div class='safe-box'><p style='letter-spacing: 15px; font-size: 1.8rem; color: #aaa; margin: 10px 0; font-family: monospace;'>[V][U][L]</p><p style='font-size: 0.9rem; color: #888; margin-bottom: 20px;'>&#8595; SHIFT -7 &#8595;</p><div style='display:flex; justify-content:center; gap: 10px;'><input type='text' id='c1' maxlength='1' class='cipher-input'><input type='text' id='c2' maxlength='1' class='cipher-input'><input type='text' id='c3' maxlength='1' class='cipher-input'></div><button class='safe-btn' onclick='checkCipher()'>DECRYPT BLOCKS</button><p id='s3-msg' style='color:red; font-weight:bold; height: 20px; margin-top: 15px;'></p></div>" },
+            
+            { id: 4, name: "The Sanctuary", desc: "Her favorite quiet place. The true value isn't in the dollars.", evidence: "<p>A crumpled receipt found at her usual table.</p><div class='receipt-box'><p style='text-align: center; margin:0;'>THE SANCTUARY CAFE</p><p style='text-align: center; margin:0; font-size: 0.8em;'>Table 9</p><hr style='border-top: 1px dashed #999;'><p style='margin: 5px 0;'>Black Coffee .... $2.19<br>Blueberry Muffin  $4.21<br>Extra Shot ...... $1.19<br>Iced Water ...... $0.16<br>Green Tea ....... $3.05<br>Sugar Packet .... $0.03<br>Tip ............. $2.20</p><hr style='border-top: 1px dashed #999;'><p style='margin: 5px 0; text-align: right;'>TOTAL: $13.03</p></div>" },
+            
+            { id: 5, name: "The Shadow", desc: "Her fears and doubts. The instinct to pull away.", evidence: "<p>The Shadow consumes the light. Click the tiles to let the shadow cover the exact area defined by these rules:</p><p class='riddle-text'>Grid 1: The difference between 4&sup2; and 3&sup2;.</p><p class='riddle-text'>Grid 2: The sum of the first five positive integers.</p><div class='shadow-grid-container'><div class='shadow-grid grid-3x3' id='sg1'>" + "<div class='shadow-tile' onclick='toggleTile(this)'></div>".repeat(9) + "</div><div class='shadow-grid grid-4x4' id='sg2'>" + "<div class='shadow-tile' onclick='toggleTile(this)'></div>".repeat(16) + "</div></div><div style='text-align:center;'><button class='safe-btn' onclick='checkShadowGrid()'>PIERCE THE SHADOW</button><p id='s5-msg' style='color:red; font-weight:bold; height: 20px; margin-top: 10px;'></p></div>" },
+            
+            { id: 6, name: "The Wanderer", desc: "Her dreams of the future. Always pulling her from the present.", evidence: "<p><em>Flight Itinerary Details:</em><br><br>She left a voicemail from the airport. The old touch-tone dial sounds spelled out a sequence:</p><br><p style='text-align:center; font-size: 1.5rem; letter-spacing: 3px;'><strong>22 2 222 55</strong></p>" },
+            
+            { id: 7, name: "The Origin", desc: "Where you two first met. The nostalgia of the beginning.", evidence: "<p>To understand the end, look at what connects us. Compute the determinant <em>(ad-bc)</em> of these three matrices.</p><div class='safe-box'><div style='display: flex; justify-content: space-evenly; font-family: monospace; font-size: 1.2rem; flex-wrap: wrap; gap: 15px;'><div class='matrix-box'><span>3&nbsp;&nbsp;2</span><span>7&nbsp;&nbsp;5</span><input type='number' id='m1' class='timeline-input' style='margin-top: 15px; width: 55px;' placeholder='det'></div><div class='matrix-box'><span>6&nbsp;&nbsp;2</span><span>5&nbsp;&nbsp;4</span><input type='number' id='m2' class='timeline-input' style='margin-top: 15px; width: 55px;' placeholder='det'></div><div class='matrix-box'><span>4&nbsp;&nbsp;2</span><span>4&nbsp;&nbsp;3</span><input type='number' id='m3' class='timeline-input' style='margin-top: 15px; width: 55px;' placeholder='det'></div></div><button class='safe-btn' onclick='checkMatrices()'>COMPUTE MATRICES</button><p id='s7-msg' style='color:red; font-weight:bold; height: 20px; margin-top: 15px;'></p></div>" },
+            
+            { id: 8, name: "The Investigator", desc: "The cold logic trying to make sense of the system.", evidence: "<p>The Investigator intercepted a scrambled network transmission. Tune the 5 frequencies to the correct computational values, then attempt decryption.</p><div class='scanner-container'><ul class='scanner-clues'><li><strong>Ch 1:</strong> The number of bytes required to store a single 24-bit RGB pixel.</li><li><strong>Ch 2:</strong> The maximum unsigned integer you can represent with a 4-bit nibble.</li><li><strong>Ch 3:</strong> The default TCP port number used for FTP.</li><li><strong>Ch 4:</strong> The decimal equivalent of the hexadecimal digit 'E'.</li><li><strong>Ch 5:</strong> The minimum length of an IPv4 header in bytes.</li></ul><div class='slider-row'><div class='slider-col'><div id='out1' class='scan-out'>?</div><input type='range' id='scan1' min='1' max='26' value='1' oninput='updateSliderVal(1)'><div id='val1' class='scan-val'>1</div></div><div class='slider-col'><div id='out2' class='scan-out'>?</div><input type='range' id='scan2' min='1' max='26' value='1' oninput='updateSliderVal(2)'><div id='val2' class='scan-val'>1</div></div><div class='slider-col'><div id='out3' class='scan-out'>?</div><input type='range' id='scan3' min='1' max='26' value='1' oninput='updateSliderVal(3)'><div id='val3' class='scan-val'>1</div></div><div class='slider-col'><div id='out4' class='scan-out'>?</div><input type='range' id='scan4' min='1' max='26' value='1' oninput='updateSliderVal(4)'><div id='val4' class='scan-val'>1</div></div><div class='slider-col'><div id='out5' class='scan-out'>?</div><input type='range' id='scan5' min='1' max='26' value='1' oninput='updateSliderVal(5)'><div id='val5' class='scan-val'>1</div></div></div><div style='text-align:center;'><button class='safe-btn' onclick='checkScanner()'>DECRYPT SIGNAL</button><p id='s8-msg' style='color:red; font-weight:bold; height:20px; margin-top:10px;'></p></div></div>" },
+            
+            { id: 9, name: "The Architect", desc: "The mastermind who planned this disappearance.", evidence: "<p>I built this maze. Look at the instructions:</p><br><p style='text-align:center; line-height: 1.8;'>Align the walls.<br>Gather the clues.<br>Attach the pieces.<br>Inspect the board.<br>Notice the pattern.</p>" }
+        ];
+
+        const grid = document.getElementById('suspect-grid');
+        suspects.forEach(s => {
+            let card = document.createElement('div');
+            card.className = 'suspect-card fade-in';
+            card.style.animationDelay = `${s.id * 0.1}s`;
+            card.innerHTML = `<h3 style="margin-bottom:5px;">Suspect 0${s.id}</h3><p style="color:#888; font-size:0.9rem;">${s.name}</p>`;
+            card.onclick = () => openModal(s);
+            grid.appendChild(card);
+        });
+
+        // === MODAL LOGIC ===
+        const modal = document.getElementById('evidence-modal');
+        const overlay = document.getElementById('modal-overlay');
+
+        function openModal(suspect) {
+            document.getElementById('modal-title').innerText = `0${suspect.id}: ${suspect.name}`;
+            document.getElementById('modal-desc').innerText = suspect.desc;
+            document.getElementById('modal-evidence').innerHTML = suspect.evidence;
+            overlay.style.display = 'block';
+            modal.style.display = 'block';
+            setTimeout(() => modal.classList.add('show'), 10);
+            
+            // Clear mini-game messages on re-open
+            if(suspect.id === 1) document.getElementById('s1-msg').innerText = "";
+            if(suspect.id === 2) document.getElementById('s2-msg').innerText = "";
+            if(suspect.id === 3) document.getElementById('s3-msg').innerText = "";
+            if(suspect.id === 5) document.getElementById('s5-msg').innerText = "";
+            if(suspect.id === 7) document.getElementById('s7-msg').innerText = "";
+            if(suspect.id === 8) document.getElementById('s8-msg').innerText = "";
+        }
+
+        function closeModal() {
+            modal.classList.remove('show');
+            setTimeout(() => {
+                modal.style.display = 'none';
+                overlay.style.display = 'none';
+            }, 300);
+        }
+
+        // === MINI GAME LOGIC (FUNCTION - SUSPECT 1) ===
+        function checkFunction() {
+            const f1 = document.getElementById('f1').value; 
+            const f2 = document.getElementById('f2').value; 
+            const f3 = document.getElementById('f3').value; 
+            const msg = document.getElementById('s1-msg');
+
+            if (f1 == '25' && f2 == '15' && f3 == '21') {
+                msg.style.color = "#00ff00";
+                msg.innerText = "SEQUENCE ACCEPTED: [ Y O U ]";
+            } else {
+                msg.style.color = "red";
+                msg.innerText = "ERROR: INCORRECT VALUES.";
+            }
+        }
+
+        // === MINI GAME LOGIC (TIMELINE - SUSPECT 2) ===
+        function checkTimeline() {
+            const t1 = document.getElementById('tl1').value; // 13 (M)
+            const t2 = document.getElementById('tl2').value; // 9 (I)
+            const t3 = document.getElementById('tl3').value; // 19 (S)
+            const t4 = document.getElementById('tl4').value; // 19 (S)
+            const t5 = document.getElementById('tl5').value; // 5 (E)
+            const t6 = document.getElementById('tl6').value; // 4 (D)
+            const msg = document.getElementById('s2-msg');
+
+            if (t1 == '13' && t2 == '9' && t3 == '19' && t4 == '19' && t5 == '5' && t6 == '4') {
+                msg.style.color = "#00ff00";
+                msg.innerText = "TIMELINE RESTORED: [ M I S S E D ]";
+            } else {
+                msg.style.color = "red";
+                msg.innerText = "ERROR: ANOMALIES DETECTED.";
+            }
+        }
+
+        // === MINI GAME LOGIC (CIPHER - SUSPECT 3) ===
+        function checkCipher() {
+            const c1 = document.getElementById('c1').value.toUpperCase(); 
+            const c2 = document.getElementById('c2').value.toUpperCase(); 
+            const c3 = document.getElementById('c3').value.toUpperCase(); 
+            const msg = document.getElementById('s3-msg');
+
+            if (c1 === 'O' && c2 === 'N' && c3 === 'E') {
+                msg.style.color = "#00ff00";
+                msg.innerText = "DECRYPTION SUCCESSFUL: [ O N E ]";
+            } else {
+                msg.style.color = "red";
+                msg.innerText = "ERROR: INCORRECT SHIFT.";
+            }
+        }
+
+        // === MINI GAME LOGIC (SHADOW GRIDS - SUSPECT 5) ===
+        function toggleTile(element) {
+            element.classList.toggle('dark');
+            document.getElementById('s5-msg').innerText = ""; 
+        }
+
+        function checkShadowGrid() {
+            const g1 = document.querySelectorAll('#sg1 .shadow-tile.dark').length;
+            const g2 = document.querySelectorAll('#sg2 .shadow-tile.dark').length;
+            const msg = document.getElementById('s5-msg');
+
+            // Targets: 16 - 9 = 7 (G) and 1+2+3+4+5 = 15 (O)
+            if (g1 === 7 && g2 === 15) {
+                msg.style.color = "#00ff00";
+                msg.innerText = "SHADOW PIERCED: [ G O ]";
+            } else {
+                msg.style.color = "red";
+                msg.innerText = "ERROR: INCORRECT SHADOW AREA.";
+            }
+        }
+
+        // === MINI GAME LOGIC (MATRICES - SUSPECT 7) ===
+        function checkMatrices() {
+            const m1 = document.getElementById('m1').value; 
+            const m2 = document.getElementById('m2').value; 
+            const m3 = document.getElementById('m3').value; 
+            const msg = document.getElementById('s7-msg');
+
+            if (m1 == '1' && m2 == '14' && m3 == '4') {
+                msg.style.color = "#00ff00";
+                msg.innerText = "MATRICES COMPUTED: [ A N D ]";
+            } else {
+                msg.style.color = "red";
+                msg.innerText = "ERROR: DETERMINANTS INCORRECT.";
+            }
+        }
+
+        // === MINI GAME LOGIC (SIGNAL SCANNER - SUSPECT 8) ===
+        function updateSliderVal(num) {
+            document.getElementById('val'+num).innerText = document.getElementById('scan'+num).value;
+            
+            let outBox = document.getElementById('out'+num);
+            outBox.innerText = '?';
+            outBox.classList.remove('locked');
+            outBox.style.color = '#aaa'; // Reset text color
+            
+            document.getElementById('s8-msg').innerText = "";
+        }
+
+        function checkScanner() {
+            // Target numbers: 3(C), 15(O), 21(U), 14(N), 20(T)
+            const targets = [3, 15, 21, 14, 20];
+            const letters = ['C', 'O', 'U', 'N', 'T'];
+            let correctCount = 0;
+
+            for(let i=1; i<=5; i++) {
+                let val = document.getElementById('scan'+i).value;
+                let out = document.getElementById('out'+i); 
+
+                if (val == targets[i-1]) {
+                    out.innerText = letters[i-1];
+                    out.classList.add('locked');
+                    out.style.color = '#000'; // Dark text for the green background
+                    correctCount++;
+                } else {
+                    out.innerText = 'X';
+                    out.classList.remove('locked');
+                    out.style.color = 'red'; // Show a red X for wrong answers
+                }
+            }
+
+            const msg = document.getElementById('s8-msg');
+            if(correctCount === 5) {
+                msg.style.color = "#00ff00";
+                msg.innerText = "SIGNAL DECRYPTED: [ C O U N T ]";
+            } else {
+                msg.style.color = "red";
+                msg.innerText = "ERROR: INCORRECT FREQUENCIES.";
+            }
+        }
+
+        // === FINAL REVEAL LOGIC ===
+        function checkAnswer() {
+            const input = document.getElementById('suspect-input').value.toLowerCase().trim();
+            const errorMsg = document.getElementById('error-msg');
+            
+            // === ACTION REQUIRED: ADD HIS ACTUAL NAME HERE ===
+            const correctAnswers = ["me", "i", "myself", "stanley", "tanli"]; 
+
+            if (correctAnswers.includes(input)) {
+                errorMsg.innerText = "";
+                triggerReveal();
+            } else if (input === "10" || input === "ten" || input === "tenth" || input === "suspect 10") {
+                errorMsg.innerText = "Yes... but who is that?";
+            } else {
+                errorMsg.innerText = "Incorrect. Did you miss a clue? Read them all again.";
+            }
+        }
+
+        function triggerReveal() {
+            document.body.classList.add('flash-bang');
+            setTimeout(() => {
+                document.body.classList.add('romantic-theme');
+                document.getElementById('game-screen').classList.add('hidden');
+                const revealScreen = document.getElementById('reveal-screen');
+                revealScreen.classList.remove('hidden');
+                revealScreen.classList.add('fade-in');
+            }, 1000); 
+        }
+
+        // === DEBRIEF LOGIC ===
+        function toggleExplanation() {
+            const notes = document.getElementById('case-notes');
+            if (notes.classList.contains('hidden')) {
+                notes.classList.remove('hidden');
+                notes.classList.add('fade-in');
+                setTimeout(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }), 100);
+            } else {
+                notes.classList.add('hidden');
+                notes.classList.remove('fade-in');
+            }
+        }
+    </script>
+</body>
+</html>
